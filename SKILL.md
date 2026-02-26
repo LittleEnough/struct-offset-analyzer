@@ -1,95 +1,95 @@
 ---
 name: struct-offset-analyzer
-description: 静态分析 C 结构体成员偏移量，通过代码阅读计算内存布局
+description: Statically analyze C struct member offsets through code reading to calculate memory layouts
 ---
 
 # struct-offset-analyzer
 
-静态分析 C 语言结构体成员在内存中的偏移量，无需运行代码即可精确计算。
+Statically analyze the memory offsets of C language struct members without needing to run code.
 
-## 使用场景
+## Use Cases
 
-- 逆向工程中需要定位结构体成员
-- 调试时需要确认内存布局
-- 安全研究中分析数据结构
-- 二进制分析中理解结构体字段位置
+- Locating struct members during reverse engineering
+- Confirming memory layouts during debugging
+- Analyzing data structures in security research
+- Understanding struct field positions in binary analysis
 
-## 工作流程
+## Workflow
 
-### 1. 定位结构体定义
+### 1. Locate Struct Definition
 
 ```bash
-# 搜索结构体定义
+# Search for struct definition
 grep -n "struct xxx_st {" **/*.h
 grep -n "typedef struct" **/*.h
 ```
 
-### 2. 收集类型信息
+### 2. Collect Type Information
 
-查找所有成员类型的定义：
-- 嵌套结构体
-- 枚举类型
-- typedef 别名
-- 常量定义（如 `#define EVP_MAX_MD_SIZE 64`）
+Find definitions for all member types:
+- Nested structs
+- Enum types
+- typedef aliases
+- Constant definitions (e.g., `#define EVP_MAX_MD_SIZE 64`)
 
-### 3. 计算对齐规则
+### 3. Calculate Alignment Rules
 
-| 类型 | 大小 (64-bit) | 对齐要求 |
-|------|---------------|----------|
+| Type | Size (64-bit) | Alignment Requirement |
+|------|---------------|----------------------|
 | char/unsigned char | 1 | 1 |
 | short | 2 | 2 |
 | int/uint32_t | 4 | 4 |
-| long/size_t/指针 | 8 | 8 |
-| unsigned char[N] | N | 1 (无需填充) |
-| 枚举 | 通常 4 | 4 |
-| 结构体 | 取决于成员 | 按最大成员对齐 |
+| long/size_t/pointer | 8 | 8 |
+| unsigned char[N] | N | 1 (no padding needed) |
+| enum | usually 4 | 4 |
+| struct | depends on members | aligned to largest member |
 
-**关键规则**：
-- 成员偏移必须是其大小的整数倍
-- `unsigned char` 数组是 1 字节对齐，**不需要填充**
-- 结构体整体大小对齐到最大成员的大小
-- 填充字节计入偏移
+**Key Rules**:
+- Member offset must be a multiple of its size
+- `unsigned char` arrays are 1-byte aligned, **no padding required**
+- Overall struct size is aligned to the size of its largest member
+- Padding bytes count toward offsets
 
-### 4. 输出偏移表
+### 4. Output Offset Table
 
-使用 16 进制表示偏移量，格式：
+Use hexadecimal representation for offsets, format:
 
 ```
-| 偏移(0x) | 成员 | 类型 | 大小 |
-|----------|------|------|------|
+| Offset(0x) | Member | Type | Size |
+|------------|--------|------|------|
 | 0x00 | field1 | int | 4 |
 | 0x04 | *(padding)* | - | 4 |
 | 0x08 | field2 | void * | 8 |
 ```
 
-## 常用搜索模式
+## Common Search Patterns
 
 ```bash
-# 查找结构体成员定义
+# Find struct member definition
 grep -n "struct xxx_st" **/*.h
 
-# 查找类型定义
+# Find type definition
 grep -n "typedef.*XXX" **/*.h
 
-# 查找常量定义
+# Find constant definition
 grep -n "#define.*SIZE" **/*.h
 
-# 查找枚举定义
+# Find enum definition
 grep -n "typedef enum" **/*.h
 ```
 
-## 示例：OpenSSL ssl_st 分析
+## Example: OpenSSL ssl_st Analysis
 
-分析 `client_app_traffic_secret` 成员偏移：
+Analyzing `client_app_traffic_secret` member offset:
 
-1. 定位结构体：`ssl/ssl_local.h:1068`
-2. 查找常量：`EVP_MAX_MD_SIZE = 64` (`include/openssl/evp.h:19`)
-3. 计算布局，注意 `unsigned char` 数组无需填充
-4. 结果：偏移 0x33c (828 字节)
+1. Locate struct: `ssl/ssl_local.h:1068`
+2. Find constant: `EVP_MAX_MD_SIZE = 64` (`include/openssl/evp.h:19`)
+3. Calculate layout, note that `unsigned char` arrays need no padding
+4. Result: offset 0x33c (828 bytes)
 
-## 注意事项
+## Notes
 
-- 确认目标平台（32-bit vs 64-bit）
-- 注意条件编译（#ifdef）可能影响结构体布局
-- 检查 #pragma pack 指令可能改变对齐
-- 联合体（union）成员共享偏移
+- Confirm target platform (32-bit vs 64-bit)
+- Note that conditional compilation (#ifdef) may affect struct layout
+- Check for #pragma pack directives that may change alignment
+- Union members share the same offset
